@@ -42,7 +42,8 @@ class GlobalSettingsScreen(Screen):
         height: 1;
     }
 
-    #custom-expand-row {
+    #custom-expand-row,
+    #global-actions {
         height: 3;
     }
 
@@ -117,7 +118,9 @@ class GlobalSettingsScreen(Screen):
             yield Input(placeholder="Custom value", id="custom-expand-value")
             yield Button("Add custom value", id="add-custom-expand-value")
         yield Static("", id="global-status")
-        yield Button("Cancel", id="cancel-global")
+        with HorizontalGroup(id="global-actions"):
+            yield Button("Done", id="done-global")
+            yield Button("Cancel", id="cancel-global")
         yield Footer()
 
     def on_mount(self) -> None:
@@ -232,6 +235,8 @@ class GlobalSettingsScreen(Screen):
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "cancel-global":
             self.action_cancel()
+        elif event.button.id == "done-global":
+            self.app.pop_screen()
         elif event.button.id == "add-custom-expand-value":
             self._add_custom_expand_value()
 
