@@ -11,6 +11,8 @@ from usecraft.portage_data import PortageCatalog
 
 
 _FLAG_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_+-]*$")
+_GROUP_NAME_RE = re.compile(r"^[A-Za-z0-9_]+$")
+_GROUP_WILDCARD_RE = re.compile(r"^[A-Za-z0-9_]+_\*$")
 
 
 class PackageUsePathError(ValueError):
@@ -31,6 +33,11 @@ class PackageUseEntry:
     settings: Tuple[FlagSetting, ...]
     raw_line: str
     _line_index: int = field(repr=False, compare=False)
+    _group_markers: Mapping[str, str] = field(
+        default_factory=dict,
+        repr=False,
+        compare=False,
+    )
 
 
 class PackageUseDocument:
@@ -72,10 +79,15 @@ class PackageUseDocument:
         trailing = body[len(body.rstrip()) :]
         tokens = body.strip().split()
         atom = tokens[0]
-        current = tuple(_parse_flag(token) for token in tokens[1:])
+        current, group_markers = _parse_tokens(tokens[1:])
         updated = _apply_flag_changes(current, changes)
-        updated_tokens = [atom] + [_serialize_flag(setting) for setting in updated]
-        replacement = leading + " ".join(updated_tokens) + trailing + comment + ending
+        replacement = (
+            leading
+            + _render_tokens(atom, updated, group_markers)
+            + trailing
+            + comment
+            + ending
+        )
         self._document.replace_line(entry._line_index, replacement)
         self._entries = self._parse_entries()
         return self._document.render()
@@ -88,8 +100,7 @@ class PackageUseDocument:
         _validate_atom(atom)
         for setting in settings:
             _validate_flag_name(setting.name, setting.enabled)
-        tokens = [atom] + [_serialize_flag(setting) for setting in settings]
-        self._document.append_line(" ".join(tokens))
+        self._document.append_line(_render_tokens(atom, settings, {}))
         self._entries = self._parse_entries()
         return self._document.render()
 
@@ -105,7 +116,7 @@ class PackageUseDocument:
             if not tokens:
                 continue
             atom = tokens[0]
-            settings = tuple(_parse_flag(token) for token in tokens[1:])
+            settings, group_markers = _parse_tokens(tokens[1:])
             entries.append(
                 PackageUseEntry(
                     path=self.path,
@@ -114,6 +125,7 @@ class PackageUseDocument:
                     settings=settings,
                     raw_line=raw_line,
                     _line_index=line_index,
+                    _group_markers=group_markers,
                 )
             )
         return tuple(entries)
@@ -250,21 +262,77 @@ def _split_comment(line: str) -> Tuple[str, str]:
     return line, ""
 
 
-def _parse_flag(token: str) -> FlagSetting:
-    if token == "-*":
-        return FlagSetting("*", False)
-    if token.startswith("-"):
-        name, enabled = token[1:], False
-    elif token.startswith("+"):
-        name, enabled = token[1:], True
-    else:
-        name, enabled = token, True
-    _validate_flag_name(name, enabled)
-    return FlagSetting(name, enabled)
+def _parse_tokens(
+    tokens: Sequence[str],
+) -> Tuple[Tuple[FlagSetting, ...], Mapping[str, str]]:
+    settings = []
+    group_markers = {}
+    current_prefix = ""
+    for token in tokens:
+        if token.endswith(":") and len(token) > 1:
+            variable = token[:-1]
+            if not _GROUP_NAME_RE.fullmatch(variable):
+                raise ValueError("Invalid USE_EXPAND group: {!r}".format(variable))
+            current_prefix = variable.lower() + "_"
+            group_markers[current_prefix] = variable
+            continue
+
+        if token == "-*":
+            settings.append(
+                FlagSetting(current_prefix + "*", False)
+                if current_prefix
+                else FlagSetting("*", False)
+            )
+            continue
+
+        if token.startswith("-"):
+            name, enabled = token[1:], False
+        elif token.startswith("+"):
+            name, enabled = token[1:], True
+        else:
+            name, enabled = token, True
+        if current_prefix:
+            name = current_prefix + name
+        _validate_flag_name(name, enabled)
+        settings.append(FlagSetting(name, enabled))
+    return tuple(settings), group_markers
+
+
+def _render_tokens(
+    atom: str,
+    settings: Sequence[FlagSetting],
+    group_markers: Mapping[str, str],
+) -> str:
+    tokens = [atom]
+    active_prefix = None
+    prefixes = sorted(group_markers, key=len, reverse=True)
+    for setting in settings:
+        prefix = next(
+            (candidate for candidate in prefixes if setting.name.startswith(candidate)),
+            None,
+        )
+        if prefix is None:
+            active_prefix = None
+            tokens.append(_serialize_flag(setting))
+            continue
+
+        if active_prefix != prefix:
+            tokens.append(group_markers[prefix] + ":")
+            active_prefix = prefix
+        value = setting.name[len(prefix) :]
+        if value == "*":
+            if setting.enabled:
+                raise ValueError("A USE_EXPAND group wildcard cannot be enabled")
+            tokens.append("-*")
+        else:
+            tokens.append(("-" if not setting.enabled else "") + value)
+    return " ".join(tokens)
 
 
 def _validate_flag_name(name: str, enabled: bool) -> None:
     if name == "*" and not enabled:
+        return
+    if _GROUP_WILDCARD_RE.fullmatch(name) and not enabled:
         return
     if not _FLAG_RE.fullmatch(name):
         raise ValueError("Invalid USE flag name: {!r}".format(name))

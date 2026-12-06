@@ -508,9 +508,9 @@ class PackageFlagsScreen(Screen):
         name = self._flag_by_row_key.get(row_key)
         if name is None:
             return
-        if name == "*":
+        if name == "*" or name.endswith("_*"):
             self._set_status(
-                "The -* wildcard cannot be toggled; edit package.use directly."
+                "USE_EXPAND wildcard rows cannot be toggled; edit package.use directly."
             )
             return
         current = self._flag_state.get(name)

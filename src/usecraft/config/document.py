@@ -1,6 +1,6 @@
 """Small line-preserving text document primitive."""
 
-from typing import List, Tuple
+from typing import List, Sequence, Tuple
 
 
 def split_line_ending(line: str) -> Tuple[str, str]:
@@ -31,6 +31,9 @@ class LineDocument:
 
     def replace_line(self, index: int, line: str) -> None:
         self._lines[index] = line
+
+    def replace_lines(self, start: int, count: int, replacement: Sequence[str]) -> None:
+        self._lines[start : start + count] = list(replacement)
 
     def append_line(self, line: str) -> None:
         if self._lines and not split_line_ending(self._lines[-1])[1]:
