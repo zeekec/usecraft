@@ -1,6 +1,6 @@
 # usecraft design
 
-**Status:** Approved with package.use destination amendment pending review  
+**Status:** Package.use file behavior amendment pending review  
 **Date:** 2026-12-06
 
 ## Goal
@@ -31,6 +31,9 @@ repositories, install packages, or run `emerge`.
   explicitly resolve duplicates.
 - If no matching package.use entry exists, append the new atom to the dedicated
   `/etc/portage/package.use/usecraft` fragment; do not create per-package files.
+- If `/etc/portage/package.use` is a regular file, edit or append entries in
+  that file directly and suggest that the user convert it to a directory of
+  fragments by moving the existing file into the new directory.
 - Stage edits and require review of a diff before saving.
 - Preserve unrelated configuration and comments. Refuse an edit when syntax
   cannot be safely parsed and round-tripped.
@@ -82,11 +85,13 @@ shows each matching source location and any conflicting values. The user
 chooses which entry to edit or explicitly resolves duplicates. Unselected
 entries are not silently modified.
 
-If no matching entry exists, the app stages a new entry in
-`/etc/portage/package.use/usecraft`. It creates the `package.use` directory or
+If no matching entry exists and `package.use` is a directory, the app stages a
+new entry in `/etc/portage/package.use/usecraft`. It creates the directory or
 the `usecraft` fragment only after the user confirms the reviewed diff. If
-`package.use` is a regular file rather than a directory, the app reports the
-path-shape conflict and makes no changes.
+`package.use` is a regular file, the app edits or appends directly in that file
+and shows a non-blocking suggestion that the user can convert to a fragment
+directory by moving the existing file into the new directory. The app does not
+perform that migration.
 
 ### Review and save
 
@@ -106,7 +111,9 @@ succeeded.
   them.
 - Show exact file paths and conflicting rows before edits to duplicate atoms.
 - When a package has no matching row, show the new `package.use/usecraft` file
-  in the diff and create it only after confirmation.
+  in the diff and create it only after confirmation when `package.use` is a
+  directory; when it is a regular file, show the direct file edit and a
+  non-blocking directory-migration suggestion.
 - Do not modify files until the diff has been reviewed and confirmed.
 - Do not sync repositories or make network changes from the application.
 - Report stale or unavailable repository metadata rather than silently
