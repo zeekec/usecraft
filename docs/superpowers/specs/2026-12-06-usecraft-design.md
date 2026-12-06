@@ -1,6 +1,6 @@
 # usecraft design
 
-**Status:** Design approved in conversation; awaiting written-spec review  
+**Status:** Approved with package.use destination amendment pending review  
 **Date:** 2026-12-06
 
 ## Goal
@@ -29,6 +29,8 @@ repositories, install packages, or run `emerge`.
 - Update matching package.use entries in place. If duplicate atoms exist, show
   all locations and conflicts, then let the user choose a row to edit or
   explicitly resolve duplicates.
+- If no matching package.use entry exists, append the new atom to the dedicated
+  `/etc/portage/package.use/usecraft` fragment; do not create per-package files.
 - Stage edits and require review of a diff before saving.
 - Preserve unrelated configuration and comments. Refuse an edit when syntax
   cannot be safely parsed and round-tripped.
@@ -80,6 +82,12 @@ shows each matching source location and any conflicting values. The user
 chooses which entry to edit or explicitly resolves duplicates. Unselected
 entries are not silently modified.
 
+If no matching entry exists, the app stages a new entry in
+`/etc/portage/package.use/usecraft`. It creates the `package.use` directory or
+the `usecraft` fragment only after the user confirms the reviewed diff. If
+`package.use` is a regular file rather than a directory, the app reports the
+path-shape conflict and makes no changes.
+
 ### Review and save
 
 Edits remain staged until the user reviews a diff and confirms saving. The app
@@ -97,6 +105,8 @@ succeeded.
 - Preserve unknown and custom flag tokens unless the user explicitly changes
   them.
 - Show exact file paths and conflicting rows before edits to duplicate atoms.
+- When a package has no matching row, show the new `package.use/usecraft` file
+  in the diff and create it only after confirmation.
 - Do not modify files until the diff has been reviewed and confirmed.
 - Do not sync repositories or make network changes from the application.
 - Report stale or unavailable repository metadata rather than silently
