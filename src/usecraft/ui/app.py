@@ -9,6 +9,7 @@ from usecraft.config.transaction import ChangePlan
 from usecraft.portage_data import PortageCatalog
 from usecraft.ui.global_settings import GlobalSettingsScreen
 from usecraft.ui.package_settings import PackageSearchScreen
+from usecraft.ui.review import ReviewScreen
 
 
 class UsecraftApp(App[None]):
@@ -30,6 +31,7 @@ class UsecraftApp(App[None]):
         yield Static("Manage Gentoo USE settings")
         yield Button("Global settings", id="global-settings")
         yield Button("Package settings", id="package-settings")
+        yield Button("Review changes", id="review-changes")
         yield Footer()
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
@@ -49,3 +51,5 @@ class UsecraftApp(App[None]):
                     change_plan=self.change_plan,
                 )
             )
+        elif event.button.id == "review-changes":
+            self.push_screen(ReviewScreen(self.change_plan))
