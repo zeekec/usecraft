@@ -3,7 +3,7 @@
 from typing import Optional
 
 from textual.app import ComposeResult
-from textual.containers import HorizontalGroup
+from textual.containers import HorizontalGroup, VerticalScroll
 from textual.screen import ModalScreen, Screen
 from textual.widgets import Button, Footer, Header, Static
 
@@ -38,10 +38,14 @@ class ReviewScreen(Screen):
     BINDINGS = [("escape", "cancel", "Cancel")]
 
     CSS = """
-    #review-diff {
+    #review-diff-scroll {
         height: 1fr;
         min-height: 5;
-        overflow-y: auto;
+    }
+
+    #review-diff {
+        height: auto;
+        width: 100%;
     }
 
     #review-actions {
@@ -62,15 +66,19 @@ class ReviewScreen(Screen):
     def compose(self) -> ComposeResult:
         yield Header()
         yield Static("Review staged changes")
-        yield Static(
-            self.diff_text or "(no staged changes)",
-            id="review-diff",
-        )
+        with VerticalScroll(id="review-diff-scroll"):
+            yield Static(
+                self.diff_text or "(no staged changes)",
+                id="review-diff",
+            )
         with HorizontalGroup(id="review-actions"):
             yield Button("Save changes", id="save-changes")
             yield Button("Cancel and discard", id="cancel-review")
         yield Static("", id="review-status")
         yield Footer()
+
+    def on_mount(self) -> None:
+        self.query_one("#review-diff-scroll", VerticalScroll).focus()
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "save-changes":
