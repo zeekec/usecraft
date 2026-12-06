@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "usecraft"
+version = "0.1.0"
+description = "Keyboard-driven Gentoo USE and USE_EXPAND settings editor"
+requires-python = ">=3.9"
+dependencies = ["textual"]
+
+[project.scripts]
+usecraft = "usecraft.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
