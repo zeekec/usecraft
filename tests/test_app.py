@@ -1,6 +1,9 @@
 import importlib
 import importlib.util
 import unittest
+from pathlib import Path
+
+from usecraft.config.transaction import ChangePlan
 
 
 class AppTests(unittest.IsolatedAsyncioTestCase):
@@ -12,7 +15,12 @@ class AppTests(unittest.IsolatedAsyncioTestCase):
         from textual.widgets import Button
 
         app_module = importlib.import_module("usecraft.ui.app")
-        async with app_module.UsecraftApp().run_test() as pilot:
+        app = app_module.UsecraftApp(
+            catalog=object(),
+            config_root=Path("/etc/portage"),
+            change_plan=ChangePlan(),
+        )
+        async with app.run_test() as pilot:
             global_button = pilot.app.query_one("#global-settings", Button)
             package_button = pilot.app.query_one("#package-settings", Button)
 

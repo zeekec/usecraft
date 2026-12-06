@@ -9,7 +9,8 @@ import tempfile
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, Optional, Sequence, Tuple
+from types import MappingProxyType
+from typing import Dict, Mapping, Optional, Sequence, Tuple
 
 
 @dataclass(frozen=True)
@@ -81,6 +82,14 @@ class ChangePlan:
                 updated_text=change.updated_text,
             )
         self._changes[change.path] = change
+
+    def checkpoint(self) -> Mapping[Path, FileChange]:
+        """Return an immutable snapshot for screen-local cancellation."""
+        return MappingProxyType(dict(self._changes))
+
+    def restore(self, checkpoint: Mapping[Path, FileChange]) -> None:
+        """Restore staged changes to a previously captured checkpoint."""
+        self._changes = dict(checkpoint)
 
     def diff(self) -> str:
         chunks = []
