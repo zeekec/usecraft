@@ -1,6 +1,6 @@
 # usecraft design
 
-**Status:** Package.use file behavior amendment pending review  
+**Status:** Approved 2026-12-06
 **Date:** 2026-12-06
 
 ## Goal
