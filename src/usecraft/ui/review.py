@@ -39,7 +39,8 @@ class ReviewScreen(Screen):
 
     CSS = """
     #review-diff {
-        height: 12;
+        height: 1fr;
+        min-height: 5;
         overflow-y: auto;
     }
 
