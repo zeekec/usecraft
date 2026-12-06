@@ -241,6 +241,30 @@ class PackageSettingsUiTests(unittest.IsolatedAsyncioTestCase):
 
                 self.assertEqual(plan.diff(), "")
 
+    async def test_group_wildcard_flag_cannot_be_staged(self):
+        self.load_package_module()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            package_use = root / "package.use"
+            package_use.mkdir()
+            (package_use / "00-expand.use").write_text(
+                "cat/pkg LLVM_TARGETS: -* AMDGPU\n"
+            )
+            plan = ChangePlan()
+            app = UsecraftApp(FakeCatalog(), root, plan)
+            async with app.run_test() as pilot:
+                await self.open_selected_package(pilot)
+                flags = pilot.app.screen.query_one("#package-flags-table", DataTable)
+
+                await pilot.click("#package-flags-table")
+                await pilot.press("down")
+                row_key, _ = flags.coordinate_to_cell_key(flags.cursor_coordinate)
+                self.assertEqual(row_key.value, "flag:llvm_targets_*")
+                await pilot.press("space")
+                await pilot.click("#stage-package-flags")
+
+                self.assertEqual(plan.diff(), "")
+
     async def test_file_layout_edits_directly_and_suggests_migration(self):
         self.load_package_module()
         with tempfile.TemporaryDirectory() as temp_dir:

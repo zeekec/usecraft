@@ -67,6 +67,58 @@ class MakeConfTests(unittest.TestCase):
 
         self.assertEqual(updated, 'CFLAGS="-O2"\nUSE="ssl -test"\n')
 
+    def test_parses_multiline_use_and_reflows_edited_tokens(self):
+        make_conf, flag_setting = self.load_api()
+        source = 'USE="foo bar\n     baz -qux"\nCFLAGS="-O2"\n'
+        document = make_conf.parse_make_conf(source, {"USE"})
+
+        self.assertEqual(
+            document.values("USE"),
+            (
+                flag_setting("foo", True),
+                flag_setting("bar", True),
+                flag_setting("baz", True),
+                flag_setting("qux", False),
+            ),
+        )
+        updated = document.set_values(
+            "USE",
+            [
+                flag_setting("foo", True),
+                flag_setting("bar", False),
+                flag_setting("baz", True),
+                flag_setting("qux", False),
+                flag_setting("new", True),
+            ],
+        )
+
+        self.assertEqual(
+            updated,
+            'USE="foo -bar\n     baz -qux new"\nCFLAGS="-O2"\n',
+        )
+
+    def test_multiline_preserves_quotes_indentation_comment_and_final_newline(self):
+        make_conf, flag_setting = self.load_api()
+        source = "USE='foo\n\tbar -baz' # keep"
+        document = make_conf.parse_make_conf(source, {"USE"})
+
+        updated = document.set_values(
+            "USE",
+            [flag_setting("foo", False), flag_setting("baz", False)],
+        )
+
+        self.assertEqual(updated, "USE='-foo\n\t-baz' # keep")
+
+    def test_multiline_target_with_expansion_is_rejected_without_change(self):
+        make_conf, _ = self.load_api()
+        source = 'USE="foo\n     ${BAR}"\n'
+
+        with self.assertRaises(make_conf.UnsupportedConfigSyntax) as raised:
+            make_conf.parse_make_conf(source, {"USE"})
+
+        self.assertIn("expansion", str(raised.exception))
+        self.assertEqual(source, 'USE="foo\n     ${BAR}"\n')
+
     def test_rejects_duplicate_managed_assignments(self):
         make_conf, _ = self.load_api()
 

@@ -18,16 +18,24 @@ packages, or runs `emerge`.
 From a checkout:
 
 ```sh
-python -m venv .venv
+python -m venv --system-site-packages .venv
 . .venv/bin/activate
 pip install -e .
 ```
 
+`--system-site-packages` is required on Gentoo because `portage` is provided by
+the system installation and is not a PyPI package.
+
 Then launch:
 
 ```sh
-usecraft
+usecraft                 # uses /etc/portage
+usecraft /path/to/etc/portage
+usecraft --help
 ```
+
+The optional positional argument selects the Portage configuration directory.
+It must already exist.
 
 Editing `/etc/portage` normally requires the files to be writable by the account
 running `usecraft`. The application does not elevate privileges; if a write is
@@ -48,17 +56,24 @@ selected table row. **Done** returns with edits staged; **Cancel** discards
 edits made since the screen opened.
 
 `make.conf` is treated as data and is never sourced or executed. `usecraft`
-supports a deliberately narrow syntax for the variables it edits: a single-line
-literal assignment, optionally single- or double-quoted, such as:
+supports a deliberately narrow syntax for the variables it edits: a literal
+assignment, optionally single- or double-quoted, on one line or spread across
+several quoted lines:
 
 ```sh
 USE="foo -bar"
 LINGUAS="en"
+USE="first second
+     third -fourth"
 ```
 
+When a multiline assignment is edited, `usecraft` preserves its quote style,
+indentation and line structure, and reflows the edited token list across those
+lines. Unrelated lines and comments are preserved.
+
 It refuses to edit a target variable when the assignment uses shell expansion,
-command substitution, line continuations, unbalanced quotes, or appears more
-than once. Unrelated lines and comments are preserved.
+command substitution, backslash continuations, unbalanced quotes, or appears
+more than once.
 
 ## Package settings
 
@@ -78,6 +93,18 @@ Matching uses Portage atom semantics. Editing one row changes only that row.
 When the same atom appears in several rows, the screen shows each location and
 its conflicting values. **Resolve all duplicates** applies only the flags you
 toggled to every duplicate row, and only after an explicit confirmation dialog.
+
+`package.use` also supports extended USE_EXPAND syntax:
+
+```text
+*/*    LLVM_TARGETS: -* AMDGPU BPF X86 WebAssembly SPIRV
+```
+
+A token ending in `:` applies that USE_EXPAND group to the following values
+until the next group marker. `-*` resets the group and is shown as a
+non-toggleable wildcard row. Group values keep their original case, matching
+Portage's lowercase-prefix behavior (for example `llvm_targets_AMDGPU`).
+`*/*` matches every package through Portage atom matching.
 
 ### package.use layouts
 

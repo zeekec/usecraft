@@ -7,6 +7,8 @@ from pathlib import Path
 
 class FakeCatalog:
     def atom_matches(self, atom, version):
+        if atom == "*/*":
+            return True
         if atom == "cat/pkg":
             return version.cpv.startswith("cat/pkg-")
         if atom == "=cat/pkg-1.0":
@@ -90,6 +92,75 @@ class PackageUseTests(unittest.TestCase):
                 ("=cat/pkg-1.0::overlay", 3),
             ],
         )
+
+    def test_parses_use_expand_group_markers(self):
+        package_use, models = self.load_api()
+        document = package_use.parse_package_use(
+            Path("package.use/00-expand.use"),
+            "*/*\tLLVM_TARGETS: -* AMDGPU BPF\n",
+        )
+
+        entry = document.entries[0]
+        self.assertEqual(entry.atom, "*/*")
+        self.assertEqual(
+            entry.settings,
+            (
+                models.FlagSetting("llvm_targets_*", False),
+                models.FlagSetting("llvm_targets_AMDGPU", True),
+                models.FlagSetting("llvm_targets_BPF", True),
+            ),
+        )
+
+    def test_edits_use_expand_group_value_in_place(self):
+        package_use, _ = self.load_api()
+        document = package_use.parse_package_use(
+            Path("package.use/00-expand.use"),
+            "*/*\tLLVM_TARGETS: -* AMDGPU BPF\n",
+        )
+
+        updated = document.set_entry_flags(
+            document.entries[0],
+            {"llvm_targets_AMDGPU": False},
+        )
+
+        self.assertEqual(updated, "*/* LLVM_TARGETS: -* -AMDGPU BPF\n")
+
+    def test_adds_value_to_existing_use_expand_group(self):
+        package_use, _ = self.load_api()
+        document = package_use.parse_package_use(
+            Path("package.use/00-expand.use"),
+            "*/* LLVM_TARGETS: -* AMDGPU BPF\n",
+        )
+
+        updated = document.set_entry_flags(
+            document.entries[0],
+            {"llvm_targets_X86": True},
+        )
+
+        self.assertEqual(updated, "*/* LLVM_TARGETS: -* AMDGPU BPF X86\n")
+
+    def test_group_wildcard_cannot_be_enabled(self):
+        package_use, _ = self.load_api()
+        document = package_use.parse_package_use(
+            Path("package.use/00-expand.use"),
+            "*/* LLVM_TARGETS: -* AMDGPU\n",
+        )
+
+        with self.assertRaises(ValueError):
+            document.set_entry_flags(
+                document.entries[0],
+                {"llvm_targets_*": True},
+            )
+
+    def test_wildcard_atom_matches_any_version_through_catalog(self):
+        package_use, models = self.load_api()
+        version = models.PackageVersion("cat/pkg-1.0", "gentoo", "Package")
+        document = package_use.parse_package_use(
+            Path("package.use/00-expand.use"),
+            "*/* LLVM_TARGETS: AMDGPU\n",
+        )
+
+        self.assertEqual(len(document.matching_entries(version, FakeCatalog())), 1)
 
     def test_editing_one_duplicate_row_leaves_other_rows_untouched(self):
         package_use, _ = self.load_api()
