@@ -8,8 +8,11 @@ import unittest
 )
 class PortageIntegrationTests(unittest.TestCase):
     def test_system_catalog_initializes_read_only(self):
-        from usecraft.portage_data import SystemPortageCatalog
+        from usecraft.portage_data import PortageCatalogError, SystemPortageCatalog
 
-        catalog = SystemPortageCatalog.from_system()
+        try:
+            catalog = SystemPortageCatalog.from_system()
+        except PortageCatalogError as error:
+            self.skipTest("Portage repository data is unavailable: {}".format(error))
 
         self.assertIsNotNone(catalog)

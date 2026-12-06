@@ -1,5 +1,7 @@
 # usecraft
 
+[![tests](https://github.com/zeekec/usecraft/actions/workflows/tests.yml/badge.svg)](https://github.com/zeekec/usecraft/actions/workflows/tests.yml)
+
 `usecraft` is a keyboard-driven terminal UI for editing Gentoo USE settings. It
 manages global `USE` and USE_EXPAND values in `make.conf` and per-package
 settings in `/etc/portage/package.use`, including USE_EXPAND-derived flags.
@@ -158,6 +160,20 @@ Run the test suite:
 
 ```sh
 python -m unittest discover -s tests -v
+```
+
+CI runs the same suite inside the rolling `gentoo/stage3:amd64-openrc` container
+on pushes, pull requests, a weekly schedule, and manual dispatch. To reproduce
+it locally:
+
+```sh
+docker run --rm -v "$PWD:/workspace" -w /workspace \
+  gentoo/stage3:amd64-openrc /bin/bash -lc '
+    python -m venv --system-site-packages /tmp/usecraft-venv
+    . /tmp/usecraft-venv/bin/activate
+    python -m pip install .
+    python -m unittest discover -s tests -v
+  '
 ```
 
 Tests use fake Portage metadata and temporary configuration roots. They do not
