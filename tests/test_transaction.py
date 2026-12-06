@@ -84,9 +84,27 @@ class TransactionTests(unittest.TestCase):
             backup = report.backups[0]
             self.assertRegex(
                 backup.name,
-                r"^make\.conf\.usecraft-\d{8}T\d{6}Z(?:-\d+)?\.bak$",
+                r"^\.usecraft-make\.conf-\d{8}T\d{6}Z(?:-\d+)?\.bak$",
             )
             self.assertEqual(backup.read_text(), 'USE="old"\n')
+
+    def test_backup_is_not_a_loadable_package_use_fragment(self):
+        transaction = self.load_api()
+        package_use = importlib.import_module("usecraft.config.package_use")
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir) / "package.use"
+            root.mkdir()
+            path = root / "10-local"
+            path.write_text("cat/pkg foo\n")
+            plan = transaction.ChangePlan()
+            plan.stage(self.existing_change(path, "cat/pkg foo bar\n"))
+
+            report = plan.save()
+
+            self.assertEqual(len(report.backups), 1)
+            backup = report.backups[0]
+            self.assertTrue(backup.name.startswith("."))
+            self.assertNotIn(backup, package_use.load_package_use(root).documents)
 
     def test_save_creates_missing_package_use_directory_and_fragment(self):
         transaction = self.load_api()
@@ -184,6 +202,42 @@ class TransactionTests(unittest.TestCase):
             self.assertEqual(len(report.errors), 1)
             self.assertEqual(report.errors[0].path, path)
             self.assertEqual(path.read_text(), 'USE="old"\n')
+
+    def test_partial_save_can_retry_remaining_files(self):
+        transaction = self.load_api()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            first = Path(temp_dir) / "first.conf"
+            second = Path(temp_dir) / "second.conf"
+            first.write_text("first old\n")
+            second.write_text("second old\n")
+            plan = transaction.ChangePlan()
+            plan.stage(self.existing_change(first, "first new\n"))
+            plan.stage(self.existing_change(second, "second new\n"))
+            real_replace = os.replace
+            replace_count = 0
+
+            def fail_second_replace(source, destination):
+                nonlocal replace_count
+                replace_count += 1
+                if replace_count == 2:
+                    raise OSError("injected disk failure")
+                return real_replace(source, destination)
+
+            with patch(
+                "usecraft.config.transaction.os.replace",
+                side_effect=fail_second_replace,
+            ):
+                first_report = plan.save()
+
+            self.assertEqual(first_report.written, (first,))
+            self.assertTrue(first_report.errors)
+
+            retry_report = plan.save()
+
+            self.assertEqual(retry_report.written, (second,))
+            self.assertEqual(retry_report.errors, ())
+            self.assertEqual(first.read_text(), "first new\n")
+            self.assertEqual(second.read_text(), "second new\n")
 
     def test_reports_mid_save_failure_with_written_files_and_backups(self):
         transaction = self.load_api()

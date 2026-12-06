@@ -103,11 +103,15 @@ For existing files, saving:
 
 1. rechecks that each file still matches the version that was staged
 2. refuses symlinked paths or files changed by another process
-3. copies the original to a sibling backup named
-   `<filename>.usecraft-YYYYmmddTHHMMSSZ.bak` (a numeric suffix is added on a
+3. copies the original to a hidden sibling backup named
+   `.usecraft-<filename>-YYYYmmddTHHMMSSZ.bak` (a numeric suffix is added on a
    name collision)
 4. writes a temporary file in the same directory and atomically replaces the
    original, preserving its mode
+
+Backups are hidden files, and `usecraft` skips hidden and `~`-suffixed files
+when reading a `package.use` directory. Portage ignores those names too, so a
+backup never becomes active configuration.
 
 If a multi-file save fails partway through, the result screen lists the files
 that were written, the backups that were created, and the path-specific errors.

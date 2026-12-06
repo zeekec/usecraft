@@ -153,6 +153,9 @@ class ChangePlan:
                 errors.append(WriteError(change.path, "write", str(error)))
                 break
 
+        for path in written:
+            self._changes.pop(path, None)
+
         return SaveReport(
             tuple(written),
             tuple(created_directories),
@@ -247,7 +250,11 @@ def _create_backup(path: Path) -> Path:
     while True:
         collision_suffix = "" if suffix == 0 else "-{}".format(suffix)
         backup = path.with_name(
-            "{}.usecraft-{}{}.bak".format(path.name, timestamp, collision_suffix)
+            ".usecraft-{}-{}{}.bak".format(
+                path.name,
+                timestamp,
+                collision_suffix,
+            )
         )
         if not backup.exists() and not backup.is_symlink():
             break

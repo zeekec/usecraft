@@ -132,6 +132,10 @@ class ReviewScreen(Screen):
                 for error in report.errors
             )
 
+        self.diff_text = self.change_plan.diff()
+        self.query_one("#review-diff", Static).update(
+            self.diff_text or "(no staged changes remain)"
+        )
         self._set_status("\n".join(lines))
 
     def action_cancel(self) -> None:

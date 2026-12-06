@@ -31,6 +31,11 @@ class FakeCatalog:
         return value if variable == "ARCH" else "{}_{}".format(variable.lower(), value)
 
 
+class EmptyCatalog(FakeCatalog):
+    def global_use_flags(self):
+        return ()
+
+
 class GlobalSettingsUiTests(unittest.IsolatedAsyncioTestCase):
     def load_app(self):
         self.assertIsNotNone(
@@ -134,6 +139,70 @@ class GlobalSettingsUiTests(unittest.IsolatedAsyncioTestCase):
                 await pilot.click("#add-custom-expand-value")
 
                 self.assertEqual(change_plan.diff(), "")
+
+    async def test_wildcard_use_row_cannot_be_toggled(self):
+        app_class = self.load_app()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            config_root = Path(temp_dir)
+            (config_root / "make.conf").write_text('USE="-* foo"\n')
+            change_plan = ChangePlan()
+            app = app_class(
+                catalog=FakeCatalog(),
+                config_root=config_root,
+                change_plan=change_plan,
+            )
+            async with app.run_test() as pilot:
+                await self.open_global_screen(app, pilot)
+                use_table = pilot.app.screen.query_one("#global-use-table", DataTable)
+                row_key, _ = use_table.coordinate_to_cell_key(
+                    use_table.cursor_coordinate
+                )
+                self.assertEqual(row_key.value, "use:*")
+
+                await pilot.click("#global-use-table")
+                await pilot.press("space")
+
+                self.assertEqual(change_plan.diff(), "")
+                self.assertIn("wildcard", pilot.app.screen.status_message.lower())
+
+    async def test_empty_use_table_space_does_not_crash(self):
+        app_class = self.load_app()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            config_root = Path(temp_dir)
+            (config_root / "make.conf").write_text("")
+            app = app_class(
+                catalog=EmptyCatalog(),
+                config_root=config_root,
+                change_plan=ChangePlan(),
+            )
+            async with app.run_test() as pilot:
+                await self.open_global_screen(app, pilot)
+                await pilot.click("#global-use-table")
+                await pilot.press("space")
+
+                self.assertIn("Select", pilot.app.screen.status_message)
+
+    async def test_custom_value_after_refused_make_conf_parse_shows_error(self):
+        app_class = self.load_app()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            config_root = Path(temp_dir)
+            (config_root / "make.conf").write_text(
+                'USE="${USE} gui"\nLINGUAS="en"\n'
+            )
+            app = app_class(
+                catalog=FakeCatalog(),
+                config_root=config_root,
+                change_plan=ChangePlan(),
+            )
+            async with app.run_test() as pilot:
+                await self.open_global_screen(app, pilot)
+                await pilot.click("#custom-expand-variable")
+                await pilot.press(*"LINGUAS")
+                await pilot.click("#custom-expand-value")
+                await pilot.press(*"fr")
+                await pilot.click("#add-custom-expand-value")
+
+                self.assertIn("make.conf", pilot.app.screen.status_message)
 
     async def test_cancel_does_not_change_config_or_stage_edits(self):
         app_class = self.load_app()

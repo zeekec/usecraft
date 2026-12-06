@@ -156,6 +156,20 @@ class PackageUseTests(unittest.TestCase):
 
         self.assertTrue(store.migration_suggestion)
 
+    def test_directory_loader_skips_hidden_and_tilde_files_like_portage(self):
+        package_use, _ = self.load_api()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "package.use"
+            path.mkdir()
+            real = path / "10-local"
+            real.write_text("cat/pkg foo\n")
+            (path / ".10-local.swp").write_bytes(b"\xff\xfe")
+            (path / "10-local~").write_text("cat/pkg -foo\n")
+
+            store = package_use.load_package_use(path)
+
+        self.assertEqual(tuple(store.documents), (real,))
+
     def test_directory_layout_appends_to_usecraft_fragment(self):
         package_use, models = self.load_api()
         with tempfile.TemporaryDirectory() as temp_dir:

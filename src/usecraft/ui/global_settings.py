@@ -19,6 +19,7 @@ from usecraft.config.make_conf import (
 from usecraft.config.transaction import ChangePlan, FileChange
 from usecraft.models import FlagSetting
 from usecraft.portage_data import PortageCatalog, PortageCatalogError
+from usecraft.ui.selection import selected_row_value
 
 
 class GlobalSettingsScreen(Screen):
@@ -67,6 +68,7 @@ class GlobalSettingsScreen(Screen):
         self._checkpoint = change_plan.checkpoint()
         self._error = None
         self._ready = False
+        self.status_message = ""
         self._use_expand_variables = ()
         self._use_state: Dict[str, Dict[str, bool]] = {}
         self._use_row_to_flag = {}
@@ -136,9 +138,9 @@ class GlobalSettingsScreen(Screen):
         expand_table.cursor_type = "row"
 
         if self._error:
-            self.query_one("#global-status", Static).update(self._error)
+            self._set_status(self._error)
             return
-        self.query_one("#global-status", Static).update("Loading Portage USE metadata…")
+        self._set_status("Loading Portage USE metadata…")
         self.load_choices()
 
     @work(thread=True, exclusive=True)
@@ -193,7 +195,7 @@ class GlobalSettingsScreen(Screen):
                 )
 
         self._ready = True
-        self.query_one("#global-status", Static).update(
+        self._set_status(
             "Space toggles the selected value; edits are staged for review."
         )
         use_table.focus()
@@ -209,10 +211,17 @@ class GlobalSettingsScreen(Screen):
 
     def _toggle_use_flag(self) -> None:
         table = self.query_one("#global-use-table", DataTable)
-        row_key, _ = table.coordinate_to_cell_key(table.cursor_coordinate)
-        key = row_key.value
+        key = selected_row_value(table)
+        if key is None:
+            self._set_status("Select a USE flag row first.")
+            return
         flag = self._use_row_to_flag.get(key)
         if flag is None:
+            return
+        if flag == "*":
+            self._set_status(
+                "The -* wildcard cannot be toggled; edit make.conf directly."
+            )
             return
         state = self._state_for("USE")
         state[flag] = not state.get(flag, False)
@@ -221,8 +230,10 @@ class GlobalSettingsScreen(Screen):
 
     def _toggle_expand_value(self) -> None:
         table = self.query_one("#expand-table", DataTable)
-        row_key, _ = table.coordinate_to_cell_key(table.cursor_coordinate)
-        key = row_key.value
+        key = selected_row_value(table)
+        if key is None:
+            self._set_status("Select a USE_EXPAND value first.")
+            return
         selected = self._expand_row_to_value.get(key)
         if selected is None:
             return
@@ -245,13 +256,18 @@ class GlobalSettingsScreen(Screen):
         self.app.pop_screen()
 
     def _add_custom_expand_value(self) -> None:
+        if self._make_conf is None:
+            self._set_status(
+                "Fix the make.conf syntax error before adding values."
+            )
+            return
         variable = self.query_one("#custom-expand-variable", Input).value.strip().upper()
         value = self.query_one("#custom-expand-value", Input).value.strip()
         if variable not in self._use_expand_variables:
-            self._show_error("Choose a profile USE_EXPAND variable first.")
+            self._set_status("Choose a profile USE_EXPAND variable first.")
             return
         if not value:
-            self._show_error("Enter a USE_EXPAND value.")
+            self._set_status("Enter a USE_EXPAND value.")
             return
 
         state = self._state_for(variable)
@@ -265,7 +281,7 @@ class GlobalSettingsScreen(Screen):
                 state.pop(value, None)
             else:
                 state[value] = previous_value
-            self._show_error(str(error))
+            self._set_status(str(error))
             return
 
         if row_key not in self._expand_row_to_value:
@@ -278,9 +294,7 @@ class GlobalSettingsScreen(Screen):
             )
         self.query_one("#custom-expand-variable", Input).value = ""
         self.query_one("#custom-expand-value", Input).value = ""
-        self.query_one("#global-status", Static).update(
-            "Staged custom value {} for {}.".format(value, variable)
-        )
+        self._set_status("Staged custom value {} for {}.".format(value, variable))
 
     def _state_for(self, variable: str) -> Dict[str, bool]:
         state = self._use_state.get(variable)
@@ -311,6 +325,10 @@ class GlobalSettingsScreen(Screen):
         )
 
     def _show_error(self, message: str) -> None:
+        self._set_status(message)
+
+    def _set_status(self, message: str) -> None:
+        self.status_message = message
         self.query_one("#global-status", Static).update(message)
 
 

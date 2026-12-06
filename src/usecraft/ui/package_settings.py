@@ -21,6 +21,7 @@ from usecraft.config.package_use import (
 from usecraft.config.transaction import ChangePlan, FileChange
 from usecraft.models import FlagSetting, PackageMetadata, PackageVersion
 from usecraft.portage_data import PortageCatalog
+from usecraft.ui.selection import selected_row_value
 
 
 _FLAG_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_+-]*$")
@@ -213,8 +214,8 @@ class PackageSearchScreen(Screen):
             self._set_status("Cannot edit package.use: " + self.package_use_error)
             return
         table = self.query_one("#package-results", DataTable)
-        row_key, _ = table.coordinate_to_cell_key(table.cursor_coordinate)
-        version = self._versions_by_key.get(row_key.value)
+        row_value = selected_row_value(table)
+        version = self._versions_by_key.get(row_value) if row_value else None
         if version is None:
             self._set_status("Select a package version first.")
             return
@@ -500,10 +501,17 @@ class PackageFlagsScreen(Screen):
         if getattr(self.focused, "id", None) != "package-flags-table":
             return
         table = self.query_one("#package-flags-table", DataTable)
-        cell_key = table.coordinate_to_cell_key(table.cursor_coordinate)
-        row_key = cell_key.row_key.value
+        row_key = selected_row_value(table)
+        if row_key is None:
+            self._set_status("Select a USE flag row first.")
+            return
         name = self._flag_by_row_key.get(row_key)
         if name is None:
+            return
+        if name == "*":
+            self._set_status(
+                "The -* wildcard cannot be toggled; edit package.use directly."
+            )
             return
         current = self._flag_state.get(name)
         updated = True if current is None or current is False else False
@@ -538,8 +546,8 @@ class PackageFlagsScreen(Screen):
 
     def _edit_selected_entry(self) -> None:
         table = self.query_one("#package-use-entries", DataTable)
-        cell_key = table.coordinate_to_cell_key(table.cursor_coordinate)
-        entry = self._entry_by_key.get(cell_key.row_key.value)
+        row_value = selected_row_value(table)
+        entry = self._entry_by_key.get(row_value) if row_value else None
         if entry is None:
             self._set_status("Select a package.use row first.")
             return

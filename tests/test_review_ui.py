@@ -143,7 +143,7 @@ class ReviewUiTests(unittest.IsolatedAsyncioTestCase):
         self.load_review_module()
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "make.conf"
-            backup = Path(temp_dir) / "make.conf.usecraft-20261206T000000Z.bak"
+            backup = Path(temp_dir) / ".usecraft-make.conf-20261206T000000Z.bak"
             path.write_text('USE="old"\n')
             plan = ChangePlan()
             plan.stage(self.staged_change(path, 'USE="old"\n', 'USE="new"\n'))
