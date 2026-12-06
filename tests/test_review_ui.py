@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from textual.containers import VerticalScroll
 from textual.widgets import DataTable, Static
 
 from usecraft.config.transaction import ChangePlan, FileChange, SaveReport, WriteError
@@ -105,9 +106,33 @@ class ReviewUiTests(unittest.IsolatedAsyncioTestCase):
             async with app.run_test(size=(80, 40)) as pilot:
                 await self.open_review(pilot)
 
-                diff = pilot.app.screen.query_one("#review-diff", Static)
+                diff = pilot.app.screen.query_one(
+                    "#review-diff-scroll", VerticalScroll
+                )
 
                 self.assertGreater(diff.size.height, 12)
+
+    async def test_review_diff_scrolls_with_keyboard(self):
+        self.load_review_module()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "make.conf"
+            original = "".join("line {}\n".format(index) for index in range(80))
+            updated = original.replace("line 1\n", "line one\n")
+            path.write_text(original)
+            plan = ChangePlan()
+            plan.stage(self.staged_change(path, original, updated))
+            app = UsecraftApp(FakeCatalog(), Path(temp_dir), plan)
+            async with app.run_test(size=(80, 24)) as pilot:
+                await self.open_review(pilot)
+                scroll = pilot.app.screen.query_one(
+                    "#review-diff-scroll", VerticalScroll
+                )
+                self.assertEqual(scroll.scroll_y, 0)
+
+                await pilot.press("pagedown")
+                await pilot.pause()
+
+                self.assertGreater(scroll.scroll_y, 0)
 
     async def test_cancel_keeps_files_unchanged(self):
         self.load_review_module()
