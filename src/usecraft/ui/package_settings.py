@@ -34,7 +34,8 @@ class PackageSearchScreen(Screen):
 
     CSS = """
     #package-results {
-        height: 10;
+        height: 1fr;
+        min-height: 5;
     }
 
     #package-search-row,
@@ -249,17 +250,15 @@ class PackageFlagsScreen(Screen):
     #package-use-entries,
     #package-flags-table {
         width: 1fr;
+        height: 1fr;
+        min-height: 3;
     }
 
-    #package-use-entries {
-        height: 4;
+    #package-tables {
+        height: 1fr;
+        min-height: 5;
     }
 
-    #package-flags-table {
-        height: 5;
-    }
-
-    #package-tables,
     #package-scope-actions,
     #package-entry-actions,
     #package-custom-row,

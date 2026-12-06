@@ -32,11 +32,13 @@ class GlobalSettingsScreen(Screen):
 
     CSS = """
     #global-use-table {
-        height: 5;
+        height: 1fr;
+        min-height: 3;
     }
 
     #expand-table {
-        height: 5;
+        height: 1fr;
+        min-height: 3;
     }
 
     #global-status {
