@@ -198,6 +198,49 @@ class PackageSettingsUiTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn(str(second), diff)
                 self.assertIn("-foo", diff)
 
+    async def test_select_before_search_does_not_crash(self):
+        self.load_package_module()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            app = UsecraftApp(FakeCatalog(), Path(temp_dir), ChangePlan())
+            async with app.run_test() as pilot:
+                await self.open_package_search(pilot)
+                await pilot.click("#select-package")
+
+                self.assertIn("Select", pilot.app.screen.status_message)
+
+    async def test_edit_with_no_matching_entries_does_not_crash(self):
+        self.load_package_module()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            (root / "package.use").mkdir()
+            app = UsecraftApp(FakeCatalog(), root, ChangePlan())
+            async with app.run_test() as pilot:
+                await self.open_selected_package(pilot)
+                await pilot.click("#edit-selected-entry")
+
+                self.assertIn("Select", pilot.app.screen.status_message)
+
+    async def test_wildcard_flag_cannot_be_staged(self):
+        self.load_package_module()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            package_use = root / "package.use"
+            package_use.mkdir()
+            (package_use / "10-local").write_text("cat/pkg -* foo\n")
+            plan = ChangePlan()
+            app = UsecraftApp(FakeCatalog(), root, plan)
+            async with app.run_test() as pilot:
+                await self.open_selected_package(pilot)
+                flags = pilot.app.screen.query_one("#package-flags-table", DataTable)
+                row_key, _ = flags.coordinate_to_cell_key(flags.cursor_coordinate)
+                self.assertEqual(row_key.value, "flag:*")
+
+                await pilot.click("#package-flags-table")
+                await pilot.press("space")
+                await pilot.click("#stage-package-flags")
+
+                self.assertEqual(plan.diff(), "")
+
     async def test_file_layout_edits_directly_and_suggests_migration(self):
         self.load_package_module()
         with tempfile.TemporaryDirectory() as temp_dir:

@@ -217,6 +217,8 @@ def load_package_use(path: Path) -> PackageUseStore:
         try:
             children = sorted(path.iterdir(), key=lambda child: child.name)
             for child in children:
+                if child.name.startswith(".") or child.name.endswith("~"):
+                    continue
                 if child.is_file():
                     documents[child] = parse_package_use(child, _read_text(child))
         except OSError as error:

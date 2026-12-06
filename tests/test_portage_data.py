@@ -187,6 +187,48 @@ class PortageDataTests(unittest.TestCase):
         self.assertFalse(catalog.atom_matches("=dev-libs/library-1.0::gentoo", version))
         self.assertFalse(catalog.atom_matches("=dev-libs/library-2.0::overlay", version))
 
+    def test_same_cpv_metadata_is_repository_specific(self):
+        models, portage_data = self.load_api()
+        gentoo = models.PackageVersion("cat/pkg-1.0", "gentoo", "Package")
+        overlay = models.PackageVersion("cat/pkg-1.0", "overlay", "Package overlay")
+        catalog = self.make_catalog(
+            models,
+            portage_data,
+            [gentoo, overlay],
+            {
+                (gentoo.cpv, gentoo.repository): "gentoo_only",
+                (overlay.cpv, overlay.repository): "overlay_only",
+            },
+        )
+
+        self.assertEqual(
+            catalog.package_metadata(gentoo).declared_flags,
+            frozenset({"gentoo_only"}),
+        )
+        self.assertEqual(
+            catalog.package_metadata(overlay).declared_flags,
+            frozenset({"overlay_only"}),
+        )
+
+    def test_source_failure_is_reported_as_catalog_error(self):
+        models, portage_data = self.load_api()
+        version = models.PackageVersion("cat/pkg-1.0", "gentoo", "Package")
+
+        class BrokenSource(FakePortageSource):
+            def iuse(self, selected):
+                raise RuntimeError("metadata unavailable")
+
+        source = BrokenSource(
+            [version],
+            {},
+            ("ARCH",),
+            lambda atom, selected: False,
+        )
+        catalog = portage_data.SystemPortageCatalog(source)
+
+        with self.assertRaises(portage_data.PortageCatalogError):
+            catalog.package_metadata(version)
+
     def test_package_atom_uses_catalog_package_key(self):
         models, portage_data = self.load_api()
         version = models.PackageVersion(
