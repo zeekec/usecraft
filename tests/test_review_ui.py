@@ -94,6 +94,21 @@ class ReviewUiTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn('+USE="new"', screen.diff_text)
                 self.assertIn('+USE="new"', str(screen.query_one("#review-diff", Static).render()))
 
+    async def test_review_diff_expands_with_terminal_height(self):
+        self.load_review_module()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "make.conf"
+            path.write_text('USE="old"\n')
+            plan = ChangePlan()
+            plan.stage(self.staged_change(path, 'USE="old"\n', 'USE="new"\n'))
+            app = UsecraftApp(FakeCatalog(), Path(temp_dir), plan)
+            async with app.run_test(size=(80, 40)) as pilot:
+                await self.open_review(pilot)
+
+                diff = pilot.app.screen.query_one("#review-diff", Static)
+
+                self.assertGreater(diff.size.height, 12)
+
     async def test_cancel_keeps_files_unchanged(self):
         self.load_review_module()
         with tempfile.TemporaryDirectory() as temp_dir:
