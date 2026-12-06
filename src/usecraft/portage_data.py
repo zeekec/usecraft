@@ -36,6 +36,15 @@ class PortageDataSource(Protocol):
     def atom_matches(self, atom: str, version: PackageVersion) -> bool:
         ...
 
+    def package_atom(self, version: PackageVersion) -> str:
+        ...
+
+    def package_atom(self, version: PackageVersion) -> str:
+        ...
+
+    def package_atom(self, version: PackageVersion) -> str:
+        ...
+
 
 class PortageCatalog(Protocol):
     """Consumer-facing interface for repository and USE flag discovery."""
@@ -62,6 +71,15 @@ class PortageCatalog(Protocol):
         ...
 
     def atom_matches(self, atom: str, version: PackageVersion) -> bool:
+        ...
+
+    def package_atom(self, version: PackageVersion) -> str:
+        ...
+
+    def package_atom(self, version: PackageVersion) -> str:
+        ...
+
+    def package_atom(self, version: PackageVersion) -> str:
         ...
 
 
@@ -223,6 +241,18 @@ class SystemPortageCatalog:
         """Delegate atom parsing/matching to the Portage data source."""
         return self._source.atom_matches(atom, version)
 
+    def package_atom(self, version: PackageVersion) -> str:
+        """Return the version-free category/package atom from Portage."""
+        return self._source.package_atom(version)
+
+    def package_atom(self, version: PackageVersion) -> str:
+        """Return the version-free category/package atom from Portage."""
+        return self._source.package_atom(version)
+
+    def package_atom(self, version: PackageVersion) -> str:
+        """Return the version-free category/package atom from Portage."""
+        return self._source.package_atom(version)
+
     def _groups_for_flags(self, flags: FrozenSet[str]) -> Mapping[str, set]:
         groups = {}
         unprefixed = set(self.use_expand_unprefixed_variables())
@@ -303,3 +333,12 @@ class _SystemPortageSource:
             return bool(match_from_list(atom, [candidate]))
         except self._portage.exception.InvalidAtom:
             return False
+
+    def package_atom(self, version: PackageVersion) -> str:
+        return self._portage.cpv_getkey(version.cpv)
+
+    def package_atom(self, version: PackageVersion) -> str:
+        return self._portage.cpv_getkey(version.cpv)
+
+    def package_atom(self, version: PackageVersion) -> str:
+        return self._portage.cpv_getkey(version.cpv)

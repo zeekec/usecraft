@@ -8,6 +8,7 @@ from textual.widgets import Button, Footer, Header, Static
 from usecraft.config.transaction import ChangePlan
 from usecraft.portage_data import PortageCatalog
 from usecraft.ui.global_settings import GlobalSettingsScreen
+from usecraft.ui.package_settings import PackageSearchScreen
 
 
 class UsecraftApp(App[None]):
@@ -35,6 +36,14 @@ class UsecraftApp(App[None]):
         if event.button.id == "global-settings":
             self.push_screen(
                 GlobalSettingsScreen(
+                    catalog=self.catalog,
+                    config_root=self.config_root,
+                    change_plan=self.change_plan,
+                )
+            )
+        elif event.button.id == "package-settings":
+            self.push_screen(
+                PackageSearchScreen(
                     catalog=self.catalog,
                     config_root=self.config_root,
                     change_plan=self.change_plan,
