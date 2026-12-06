@@ -265,6 +265,25 @@ class PackageSettingsUiTests(unittest.IsolatedAsyncioTestCase):
 
                 self.assertEqual(plan.diff(), "")
 
+    async def test_package_tables_expand_with_terminal_height(self):
+        self.load_package_module()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            (root / "package.use").mkdir()
+            app = UsecraftApp(FakeCatalog(), root, ChangePlan())
+            async with app.run_test(size=(80, 40)) as pilot:
+                await self.open_selected_package(pilot)
+                screen = pilot.app.screen
+
+                self.assertGreater(
+                    screen.query_one("#package-use-entries", DataTable).size.height,
+                    4,
+                )
+                self.assertGreater(
+                    screen.query_one("#package-flags-table", DataTable).size.height,
+                    5,
+                )
+
     async def test_file_layout_edits_directly_and_suggests_migration(self):
         self.load_package_module()
         with tempfile.TemporaryDirectory() as temp_dir:

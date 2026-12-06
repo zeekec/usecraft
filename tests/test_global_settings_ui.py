@@ -204,6 +204,29 @@ class GlobalSettingsUiTests(unittest.IsolatedAsyncioTestCase):
 
                 self.assertIn("make.conf", pilot.app.screen.status_message)
 
+    async def test_flag_tables_expand_with_terminal_height(self):
+        app_class = self.load_app()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            config_root = Path(temp_dir)
+            (config_root / "make.conf").write_text('USE="gui"\nLINGUAS="en"\n')
+            app = app_class(
+                catalog=FakeCatalog(),
+                config_root=config_root,
+                change_plan=ChangePlan(),
+            )
+            async with app.run_test(size=(80, 40)) as pilot:
+                await self.open_global_screen(app, pilot)
+                screen = pilot.app.screen
+
+                self.assertGreater(
+                    screen.query_one("#global-use-table", DataTable).size.height,
+                    5,
+                )
+                self.assertGreater(
+                    screen.query_one("#expand-table", DataTable).size.height,
+                    5,
+                )
+
     async def test_cancel_does_not_change_config_or_stage_edits(self):
         app_class = self.load_app()
         with tempfile.TemporaryDirectory() as temp_dir:
