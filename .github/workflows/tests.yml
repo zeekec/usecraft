@@ -1,0 +1,56 @@
+name: tests
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stage3-tests:
+    name: unittest on Gentoo Stage3
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Cache pip downloads
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ hashFiles('pyproject.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-
+
+      - name: Pull Stage3 and record resolved digest
+        run: |
+          set -euo pipefail
+          docker pull gentoo/stage3:amd64-openrc
+          docker image inspect \
+            --format '{{index .RepoDigests 0}}' \
+            gentoo/stage3:amd64-openrc
+
+      - name: Run tests in Gentoo Stage3
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.cache/pip"
+          docker run --rm \
+            --volume "$GITHUB_WORKSPACE:/workspace" \
+            --volume "$HOME/.cache/pip:/root/.cache/pip" \
+            --workdir /workspace \
+            gentoo/stage3:amd64-openrc \
+            /bin/bash -lc '
+              set -euo pipefail
+              python --version
+              python -m venv --system-site-packages /tmp/usecraft-venv
+              . /tmp/usecraft-venv/bin/activate
+              python -m pip install --disable-pip-version-check .
+              python -m unittest discover -s tests -v
+            '
