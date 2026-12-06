@@ -12,12 +12,14 @@ class FakePortageSource:
         matcher,
         unprefixed_variables=("ARCH",),
         expand_values=None,
+        package_atoms=None,
     ):
         self._versions = tuple(versions)
         self._iuse_by_package = iuse_by_package
         self._expand_variables = tuple(expand_variables)
         self._unprefixed_variables = tuple(unprefixed_variables)
         self._expand_values = expand_values or {}
+        self._package_atoms = package_atoms or {}
         self._matcher = matcher
 
     def all_versions(self):
@@ -38,6 +40,9 @@ class FakePortageSource:
     def atom_matches(self, atom, version):
         return self._matcher(atom, version)
 
+    def package_atom(self, version):
+        return self._package_atoms[(version.cpv, version.repository)]
+
 
 class PortageDataTests(unittest.TestCase):
     def load_api(self):
@@ -50,7 +55,14 @@ class PortageDataTests(unittest.TestCase):
             importlib.import_module("usecraft.portage_data"),
         )
 
-    def make_catalog(self, models, portage_data, versions, iuse_by_package):
+    def make_catalog(
+        self,
+        models,
+        portage_data,
+        versions,
+        iuse_by_package,
+        package_atoms=None,
+    ):
         source = FakePortageSource(
             versions,
             iuse_by_package,
@@ -62,6 +74,7 @@ class PortageDataTests(unittest.TestCase):
                 "LINGUAS": ("en", "fr"),
                 "CPU_FLAGS_X86": ("sse2", "sse4_2"),
             },
+            package_atoms=package_atoms,
         )
         return portage_data.SystemPortageCatalog(source)
 
@@ -173,3 +186,24 @@ class PortageDataTests(unittest.TestCase):
         self.assertTrue(catalog.atom_matches("=dev-libs/library-1.0::overlay", version))
         self.assertFalse(catalog.atom_matches("=dev-libs/library-1.0::gentoo", version))
         self.assertFalse(catalog.atom_matches("=dev-libs/library-2.0::overlay", version))
+
+    def test_package_atom_uses_catalog_package_key(self):
+        models, portage_data = self.load_api()
+        version = models.PackageVersion(
+            "dev-libs/soap-client-2.1-r3",
+            "overlay",
+            "SOAP client",
+        )
+        catalog = self.make_catalog(
+            models,
+            portage_data,
+            [version],
+            {(version.cpv, version.repository): "ssl"},
+            package_atoms={(version.cpv, version.repository): "dev-libs/soap-client"},
+        )
+        self.assertTrue(
+            hasattr(catalog, "package_atom"),
+            "the catalog must provide a version-free package atom",
+        )
+
+        self.assertEqual(catalog.package_atom(version), "dev-libs/soap-client")
