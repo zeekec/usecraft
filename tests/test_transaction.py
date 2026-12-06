@@ -47,6 +47,25 @@ class TransactionTests(unittest.TestCase):
         self.assertIn('+USE="new"', diff)
         self.assertNotIn(str(untouched), diff)
 
+    def test_checkpoint_restore_removes_only_later_staged_changes(self):
+        transaction = self.load_api()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "make.conf"
+            path.write_text('USE="old"\n')
+            plan = transaction.ChangePlan()
+            plan.stage(self.existing_change(path, 'USE="prior"\n'))
+            self.assertTrue(
+                hasattr(plan, "checkpoint"),
+                "ChangePlan must support screen-local staging checkpoints",
+            )
+            checkpoint = plan.checkpoint()
+            plan.stage(self.existing_change(path, 'USE="temporary"\n'))
+
+            plan.restore(checkpoint)
+
+            self.assertIn('+USE="prior"', plan.diff())
+            self.assertNotIn("temporary", plan.diff())
+
     def test_save_creates_timestamped_backup_and_atomic_replacement(self):
         transaction = self.load_api()
         with tempfile.TemporaryDirectory() as temp_dir:
